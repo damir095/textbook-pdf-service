@@ -1,0 +1,94 @@
+name: textbook-pp
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: textbook
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./config/postgres.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:7-alpine
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_MESSAGE_MAX_BYTES: 10000000
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 10000000
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+  topics:
+    image: apache/kafka:3.9.1
+    depends_on: [kafka]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; do sleep 2; done
+        for topic in documents.uploaded recognition.events documents.cleaned documents.failed; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    environment:
+      KAFKA_CLUSTERS_0_NAME: textbook
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on: [kafka]
+  swagger:
+    image: swaggerapi/swagger-ui:v5.17.14
+    environment:
+      SWAGGER_JSON: /spec/textbook.json
+      BASE_URL: /swagger
+    volumes: ["./api/textbook.swagger.json:/spec/textbook.json:ro"]
+  documents:
+    build: .
+    image: textbook-pp-go:local
+    command: ["documents"]
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgres://postgres:textbook@postgres:5432/document_db?sslmode=disable
+    volumes: ["pdfs:/files"]
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:50051:50051"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      topics: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+  cleaning:
+    build: .
+    image: textbook-pp-go:local
+    command: ["cleaning"]
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgres://postgres:textbook@postgres:5432/cleaning_db?sslmode=disable
+    depends_on:
+      postgres: {condition: service_healthy}
+      topics: {condition: service_completed_successfully}
+  recognition:
+    build: ./recognition
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://postgres:textbook@postgres:5432/recognition_db
+    volumes: ["pdfs:/files:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      topics: {condition: service_completed_successfully}
+volumes:
+  pg:
+  kafka-data:
+  pdfs:
+

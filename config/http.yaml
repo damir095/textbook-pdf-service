@@ -1,0 +1,13 @@
+type: google.api.Service
+config_version: 3
+http:
+  rules:
+    - selector: textbook.v1.Documents.UploadDocument
+      post: /api/documents
+      body: "*"
+    - selector: textbook.v1.Documents.GetDocumentStatus
+      get: /api/documents/{id}/status
+    - selector: textbook.v1.Documents.GetDocumentFile
+      get: /api/documents/{id}/file
+    - selector: textbook.v1.Documents.GetDocumentText
+      get: /api/documents/{id}/text

@@ -1,0 +1,32 @@
+syntax = "proto3";
+package textbook.v1;
+option go_package = "textbook/api;api";
+
+service Documents {
+  rpc UploadDocument(Upload) returns (DocumentID);
+  rpc GetDocumentStatus(DocumentID) returns (DocumentStatus);
+  rpc GetDocumentFile(DocumentID) returns (PdfFile);
+  rpc GetDocumentText(PageRange) returns (PageList);
+}
+service Cleaning {
+  rpc GetPages(PageRange) returns (PageList);
+}
+
+message Upload { bytes pdf = 1; }
+message DocumentID { string id = 1; }
+message DocumentStatus {
+  string status = 1;
+  int32 pages_ready = 2;
+  int32 pages_total = 3;
+  string error = 4;
+}
+message PdfFile { bytes pdf = 1; }
+message PageRange { string id = 1; int32 first = 2; int32 last = 3; }
+message Page {
+  int32 number = 1;
+  string source = 2;
+  string raw_text = 3;
+  string clean_text = 4;
+  bool cleaned = 5;
+}
+message PageList { repeated Page pages = 1; }

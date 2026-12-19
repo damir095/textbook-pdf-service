@@ -1,0 +1,88 @@
+const byId = id => document.getElementById(id);
+const states = {uploaded:"В очереди", recognizing:"Распознавание", cleaning:"Очистка", done:"Готово", failed:"Ошибка"};
+let session = 0;
+let version = 0;
+let pdfUrl = "";
+let timer;
+async function request(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw Error(data.message || response.statusText);
+  return data;
+}
+function asData(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+function joinWrappedLines(pageText) {
+  const lines = pageText.split(/\r?\n/);
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
+    const prev = i ? lines[i - 1].trim() : "";
+    const next = line.trimStart();
+    const continues = /^\p{Ll}/u.test(next)
+      && !/^[а-яёa-z][.)]\s/iu.test(next);
+    const canJoin = prev && continues
+      && !/[.!?…:;–—-][»”’"')\]]*$/u.test(prev)
+      && /\p{Ll}/u.test(prev);
+    if (canJoin) out[out.length - 1] += " " + next;
+    else out.push(line);
+  }
+  return out.join("\n");
+}
+async function openBook(id, localFile) {
+  const active = ++session;
+  clearTimeout(timer);
+  const base = "/api/documents/"+encodeURIComponent(id);
+  const meta = await request(base+"/status");
+  const file = localFile || new Blob([Uint8Array.from(atob((await request(base+"/file")).pdf), c=>c.charCodeAt(0))],{type:"application/pdf"});
+  if (active !== session) return;
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = URL.createObjectURL(file);
+  const number = byId("number");
+  number.max = meta.pagesTotal;
+  number.value = 1;
+  byId("counter").textContent = "из "+meta.pagesTotal;
+  byId("viewer").hidden = false;
+  function showPdf(){byId("pdf").src = pdfUrl+"#page="+number.value}
+  async function refresh(){
+    clearTimeout(timer);
+    const current = ++version;
+    let more = true;
+    try {
+      const n = Number(number.value);
+      const [state,result] = await Promise.all([request(base+"/status"),request(base+"/text?first="+n+"&last="+n)]);
+      if(active!==session || current!==version) return;
+      byId("status").textContent = (states[state.status] || state.status)+" · "+(state.pagesReady || 0)+" из "+state.pagesTotal+(state.error?" · "+state.error:"");
+      const page = (result.pages || [])[0];
+      byId("heading").textContent = page ? (page.cleaned?"Очищенный текст":"Распознанный текст") : "Текст страницы";
+      byId("text").textContent = page ? joinWrappedLines((page.cleaned?page.cleanText:page.rawText) || "") : "Страница ещё обрабатывается.";
+      more = state.status!=="failed" && !(state.status==="done" && page && page.cleaned);
+    } catch(error) {
+      if(active===session && current===version) byId("status").textContent = error.message;
+    } finally {
+      if(active===session && current===version && more) timer=setTimeout(refresh,2000);
+    }
+  }
+  number.onchange=()=>{number.value=Math.max(1,Math.min(Number(number.max),Math.trunc(Number(number.value)||1)));showPdf();refresh()};
+  showPdf();await refresh();
+}
+byId("upload").onsubmit=async event=>{
+  event.preventDefault();
+  const file=byId("file").files[0];
+  if(!file || file.size>32*1024*1024){byId("status").textContent="Выберите PDF до 32 МиБ.";return}
+  const button=event.currentTarget.querySelector("button");
+  button.disabled=true;
+  try {
+    byId("status").textContent="Загружаем PDF…";
+    const {id}=await request("/api/documents",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pdf:await asData(file)})});
+    history.replaceState(null,"","#"+id);await openBook(id,file);
+  } catch(error){byId("status").textContent=error.message} finally{button.disabled=false}
+};
+if(/^#[0-9a-f]{64}$/.test(location.hash))openBook(location.hash.slice(1)).catch(error=>{byId("status").textContent=error.message});
+
