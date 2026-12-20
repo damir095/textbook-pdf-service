@@ -22,7 +22,7 @@ func (s DocumentsServer) UploadDocument(ctx context.Context, req *api.Upload) (*
 	if err := validateUpload(pdf); err != nil {
 		return nil, err
 	}
-	id, err := s.Service.UploadDocument(ctx, pdf)
+	id, err := s.Service.UploadDocument(ctx, pdf, req.GetForceOcr())
 	if err != nil {
 		return nil, rpcError(err)
 	}

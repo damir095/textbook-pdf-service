@@ -11,7 +11,7 @@ import (
 )
 
 type DocumentStore interface {
-	Add(context.Context, string, string, int32) error
+	Add(context.Context, string, string, int32, bool) error
 	Status(context.Context, string) (models.DocumentStatus, error)
 	Next(context.Context) (models.Event, bool, error)
 	Sent(context.Context, string) error
@@ -36,9 +36,14 @@ type Documents struct {
 	Bus       Publisher
 }
 
-func (s *Documents) UploadDocument(ctx context.Context, pdf []byte) (string, error) {
-	sum := sha256.Sum256(pdf)
-	id := hex.EncodeToString(sum[:])
+func (s *Documents) UploadDocument(ctx context.Context, pdf []byte, forceOCR bool) (string, error) {
+	h := sha256.New()
+	if forceOCR {
+		// Use a separate job ID while preserving IDs for existing automatic jobs.
+		_, _ = h.Write([]byte("forced-ocr\x00"))
+	}
+	_, _ = h.Write(pdf)
+	id := hex.EncodeToString(h.Sum(nil))
 	if _, err := s.Store.Status(ctx, id); err == nil {
 		return id, nil
 	} else if !errors.Is(err, models.ErrNotFound) {
@@ -48,7 +53,7 @@ func (s *Documents) UploadDocument(ctx context.Context, pdf []byte) (string, err
 	if err != nil {
 		return "", err
 	}
-	if err = s.Store.Add(ctx, id, path, total); err != nil {
+	if err = s.Store.Add(ctx, id, path, total, forceOCR); err != nil {
 		return "", fmt.Errorf("%w: %w", models.ErrUnavailable, err)
 	}
 	return id, nil

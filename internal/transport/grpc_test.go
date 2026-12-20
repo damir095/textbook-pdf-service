@@ -60,7 +60,7 @@ type documentRegistration struct {
 	persistedDocument
 }
 
-func (documentRegistration) Add(context.Context, string, string, int32) error { return nil }
+func (documentRegistration) Add(context.Context, string, string, int32, bool) error { return nil }
 
 type cachedPage struct{}
 

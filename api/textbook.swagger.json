@@ -260,6 +260,9 @@
         "pdf": {
           "type": "string",
           "format": "byte"
+        },
+        "forceOcr": {
+          "type": "boolean"
         }
       }
     }

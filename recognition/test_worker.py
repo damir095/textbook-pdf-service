@@ -45,6 +45,8 @@ class RecognitionTest(unittest.TestCase):
 
     def test_kafka_schema(self):
         self.assertEqual(parse_job({"document_id": "sample", "path": "sample.pdf", "pages_total": 2}), self.job)
+        self.assertTrue(parse_job({"document_id": "sample", "path": "sample.pdf",
+                                        "pages_total": 2, "force_ocr": True}).force_ocr)
         topic, payload = encode_event(Event("page_recognized", "sample", page=Page(2, "ocr", "строка")))
         self.assertEqual(topic, "recognition.events")
         self.assertEqual(json.loads(payload), {"type": "page_recognized", "document_id": "sample",
@@ -57,6 +59,7 @@ class RecognitionTest(unittest.TestCase):
             self.assertEqual(read_page(page), ("layer", "My page"))
             with patch("recognizer.subprocess.run") as run:
                 run.return_value.stdout = b"From scan"
+                self.assertEqual(read_page(page, force_ocr=True), ("ocr", "From scan"))
                 self.assertEqual(read_page(book.new_page()), ("ocr", "From scan"))
                 self.assertTrue(run.call_args.kwargs["input"].startswith(b"\x89PNG"))
 

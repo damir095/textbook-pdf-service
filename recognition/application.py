@@ -10,6 +10,7 @@ class Job:
     document_id: str
     path: str
     pages_total: int
+    force_ocr: bool = False
 
 
 @dataclass(frozen=True)

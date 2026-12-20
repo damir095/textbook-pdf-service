@@ -11,7 +11,8 @@ from storage import Jobs
 
 
 def parse_job(payload):
-    return Job(document_id=payload["document_id"], path=payload["path"], pages_total=payload["pages_total"])
+    return Job(document_id=payload["document_id"], path=payload["path"],
+               pages_total=payload["pages_total"], force_ocr=payload.get("force_ocr", False))
 
 
 def encode_event(event):

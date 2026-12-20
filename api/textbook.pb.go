@@ -17,6 +17,7 @@ const (
 type Upload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Pdf           []byte                 `protobuf:"bytes,1,opt,name=pdf,proto3" json:"pdf,omitempty"`
+	ForceOcr      bool                   `protobuf:"varint,2,opt,name=force_ocr,json=forceOcr,proto3" json:"force_ocr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -55,6 +56,13 @@ func (x *Upload) GetPdf() []byte {
 		return x.Pdf
 	}
 	return nil
+}
+
+func (x *Upload) GetForceOcr() bool {
+	if x != nil {
+		return x.ForceOcr
+	}
+	return false
 }
 
 type DocumentID struct {
@@ -391,9 +399,10 @@ var File_api_textbook_proto protoreflect.FileDescriptor
 
 const file_api_textbook_proto_rawDesc = "" +
 	"\n" +
-	"\x12api/textbook.proto\x12\vtextbook.v1\"\x1a\n" +
+	"\x12api/textbook.proto\x12\vtextbook.v1\"7\n" +
 	"\x06Upload\x12\x10\n" +
-	"\x03pdf\x18\x01 \x01(\fR\x03pdf\"\x1c\n" +
+	"\x03pdf\x18\x01 \x01(\fR\x03pdf\x12\x1b\n" +
+	"\tforce_ocr\x18\x02 \x01(\bR\bforceOcr\"\x1c\n" +
 	"\n" +
 	"DocumentID\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x80\x01\n" +

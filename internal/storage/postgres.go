@@ -10,8 +10,8 @@ import (
 
 type Documents struct{ DB *sql.DB }
 
-func (d Documents) Add(ctx context.Context, id, path string, total int32) error {
-	_, err := d.DB.ExecContext(ctx, "INSERT INTO documents(id,sha256,path,pages_total) VALUES ($1,$1,$2,$3) ON CONFLICT (sha256) DO NOTHING", id, path, total)
+func (d Documents) Add(ctx context.Context, id, path string, total int32, forceOCR bool) error {
+	_, err := d.DB.ExecContext(ctx, "INSERT INTO documents(id,sha256,path,pages_total,force_ocr) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (sha256) DO NOTHING", id, path, total, forceOCR)
 	return err
 }
 func (d Documents) Status(ctx context.Context, id string) (models.DocumentStatus, error) {
@@ -24,7 +24,7 @@ func (d Documents) Status(ctx context.Context, id string) (models.DocumentStatus
 }
 func (d Documents) Next(ctx context.Context) (models.Event, bool, error) {
 	e := models.Event{Kind: models.DocumentUploaded}
-	err := d.DB.QueryRowContext(ctx, "SELECT id,path,pages_total FROM documents WHERE NOT dispatched ORDER BY created_at,id LIMIT 1").Scan(&e.ID, &e.Path, &e.Total)
+	err := d.DB.QueryRowContext(ctx, "SELECT id,path,pages_total,force_ocr FROM documents WHERE NOT dispatched ORDER BY created_at,id LIMIT 1").Scan(&e.ID, &e.Path, &e.Total, &e.ForceOCR)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.Event{}, false, nil
 	}

@@ -12,7 +12,10 @@ service Cleaning {
   rpc GetPages(PageRange) returns (PageList);
 }
 
-message Upload { bytes pdf = 1; }
+message Upload {
+  bytes pdf = 1;
+  bool force_ocr = 2;
+}
 message DocumentID { string id = 1; }
 message DocumentStatus {
   string status = 1;

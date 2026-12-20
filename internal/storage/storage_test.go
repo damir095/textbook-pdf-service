@@ -19,8 +19,8 @@ func TestDocumentStore(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	s := Documents{db}
-	mock.ExpectExec("INSERT INTO documents").WithArgs("id", "id.pdf", 2).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err = s.Add(ctx, "id", "id.pdf", 2); err != nil {
+	mock.ExpectExec("INSERT INTO documents").WithArgs("id", "id.pdf", 2, true).WillReturnResult(sqlmock.NewResult(0, 1))
+	if err = s.Add(ctx, "id", "id.pdf", 2, true); err != nil {
 		t.Fatal(err)
 	}
 	mock.ExpectQuery("SELECT status").WithArgs("id").WillReturnRows(sqlmock.NewRows([]string{"status", "ready", "total", "error"}).AddRow("recognizing", 1, 2, ""))
@@ -28,9 +28,9 @@ func TestDocumentStore(t *testing.T) {
 	if err != nil || state.PagesReady != 1 {
 		t.Fatal(state, err)
 	}
-	mock.ExpectQuery("SELECT id,path").WillReturnRows(sqlmock.NewRows([]string{"id", "path", "total"}).AddRow("id", "id.pdf", 2))
+	mock.ExpectQuery("SELECT id,path").WillReturnRows(sqlmock.NewRows([]string{"id", "path", "total", "force_ocr"}).AddRow("id", "id.pdf", 2, true))
 	event, exists, err := s.Next(ctx)
-	if err != nil || !exists || event.Path != "id.pdf" || event.Kind != models.DocumentUploaded {
+	if err != nil || !exists || event.Path != "id.pdf" || !event.ForceOCR || event.Kind != models.DocumentUploaded {
 		t.Fatal(event, err)
 	}
 	mock.ExpectExec("UPDATE documents SET dispatched").WithArgs("id").WillReturnResult(sqlmock.NewResult(0, 1))

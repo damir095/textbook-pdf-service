@@ -15,14 +15,15 @@ const (
 )
 
 type wireEvent struct {
-	Kind   string `json:"type"`
-	ID     string `json:"document_id"`
-	Path   string `json:"path,omitempty"`
-	Total  int32  `json:"pages_total,omitempty"`
-	Page   int32  `json:"page_no,omitempty"`
-	Source string `json:"source,omitempty"`
-	Text   string `json:"text,omitempty"`
-	Error  string `json:"error,omitempty"`
+	ForceOCR bool   `json:"force_ocr,omitempty"`
+	Kind     string `json:"type"`
+	ID       string `json:"document_id"`
+	Path     string `json:"path,omitempty"`
+	Total    int32  `json:"pages_total,omitempty"`
+	Page     int32  `json:"page_no,omitempty"`
+	Source   string `json:"source,omitempty"`
+	Text     string `json:"text,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 func Encode(event models.Event) (string, []byte, error) {

@@ -7,10 +7,11 @@ import pymupdf
 from application import DocumentError, Page
 
 
-def read_page(page):
-    layer = page.get_text(sort=True).strip()
-    if any(char.isalnum() for char in layer):
-        return "layer", layer
+def read_page(page, force_ocr=False):
+    if not force_ocr:
+        layer = page.get_text(sort=True).strip()
+        if any(char.isalnum() for char in layer):
+            return "layer", layer
     pixmap = page.get_pixmap(dpi=240, colorspace=pymupdf.csGRAY)
     try:
         result = subprocess.run(
@@ -31,7 +32,7 @@ def pages(directory, job, ready):
             if book.needs_pass or len(book) != job.pages_total:
                 raise DocumentError("PDF защищён или изменилось число страниц")
             for index in range(ready, len(book)):
-                source, text = read_page(book[index])
+                source, text = read_page(book[index], job.force_ocr)
                 yield Page(index + 1, source, text.replace("\x00", ""))
     except (pymupdf.FileDataError, pymupdf.EmptyFileError, FileNotFoundError) as error:
         raise DocumentError("PDF повреждён или недоступен") from error

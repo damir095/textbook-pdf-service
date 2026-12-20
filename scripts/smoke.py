@@ -33,6 +33,9 @@ def run(base):
     pdf = example()
     upload = {"pdf": base64.b64encode(pdf).decode()}
     key = call(base, "/api/documents", upload)["id"]
+    forced_upload = {**upload, "forceOcr": True}
+    forced = call(base, "/api/documents", forced_upload)["id"]
+    assert forced != key and call(base, "/api/documents", forced_upload)["id"] == forced
     assert call(base, "/api/documents", upload)["id"] == key
     path = "/api/documents/" + key
     deadline = time.monotonic() + 120
@@ -50,7 +53,20 @@ def run(base):
         assert page["cleaned"] and expected in page["cleanText"].upper(), page
     assert base64.b64decode(call(base,path+"/file")["pdf"]) == pdf
     assert call(base, path + "/text?first=1&last=2")["pages"] == pages
-    print(json.dumps({"document":key,"status":state,"pages":pages}, ensure_ascii=False))
+    forced_path = "/api/documents/" + forced
+    deadline = time.monotonic() + 120
+    while True:
+        state = call(base, forced_path + "/status")
+        if state["status"] == "done":
+            break
+        if state["status"] == "failed" or time.monotonic() > deadline:
+            raise RuntimeError(state)
+        time.sleep(0.5)
+    forced_pages = call(base, forced_path + "/text?first=1&last=2")["pages"]
+    assert [page["source"] for page in forced_pages] == ["ocr", "ocr"], forced_pages
+    for page, expected in zip(forced_pages, ("LESSON ONE", "LESSON TWO")):
+        assert page["cleaned"] and expected in page["cleanText"].upper(), forced_pages
+    print(json.dumps({"automatic":key, "forced":forced, "automatic_sources":["layer","ocr"], "forced_sources":["ocr","ocr"]}))
     return key
 
 

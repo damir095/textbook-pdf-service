@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Текст учебника</title><link rel="stylesheet" href="/style.css"></head>
 <body><header><strong>Текст учебника</strong><nav><a href="/swagger/">Swagger UI</a><a href="http://localhost:8081">Kafka UI</a></nav></header>
-<main><form id="upload"><label>Учебник в PDF <input id="file" type="file" accept="application/pdf" required></label><button>Загрузить</button></form>
+<main><div class="toolbar" aria-label="Разделы"><button type="button" class="view-button" id="upload-tab" aria-pressed="true">Загрузка</button><button type="button" class="view-button" id="result-tab" aria-pressed="false" disabled>Результат обработки</button></div><section id="upload-panel"><form id="upload"><label>Учебник в PDF <input id="file" type="file" accept="application/pdf" required></label><label>Источник текста <select id="force-ocr"><option value="auto">Авто: текстовый слой или OCR</option><option value="ocr">OCR для всех страниц</option></select></label><button>Обработать PDF</button></form></section>
 <p id="status" role="status">Выберите PDF до 32 МиБ.</p>
-<section id="viewer" hidden><div class="toolbar"><label>Страница <input id="number" type="number" min="1" value="1"></label><span id="counter"></span></div>
-<div class="panes"><div><h2>Оригинал</h2><iframe title="Страница PDF" id="pdf"></iframe></div><div><h2 id="heading">Текст страницы</h2><pre id="text"></pre></div></div></section></main>
+<section id="viewer" hidden><div class="toolbar"><label>Страница <input id="number" type="number" min="1" value="1"></label><span id="counter"></span><button type="button" id="export" disabled>Скачать весь текст (.txt)</button><span id="export-status" role="status"></span></div>
+<div class="panes"><div><h2>Оригинал</h2><iframe title="Страница PDF" id="pdf"></iframe></div><div><h2 id="heading">Текст страницы</h2><div class="toolbar"><button type="button" class="view-button" id="raw" aria-pressed="false">До очистки</button><button type="button" class="view-button" id="clean" aria-pressed="true">После очистки</button><span id="source"></span></div><pre id="text"></pre></div></div></section></main>
 <script src="/app.js"></script></body></html>

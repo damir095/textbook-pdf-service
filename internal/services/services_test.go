@@ -16,7 +16,7 @@ type testStore struct {
 	lastProgress models.DocumentStatus
 }
 
-func (s *testStore) Add(_ context.Context, id, path string, total int32) error {
+func (s *testStore) Add(_ context.Context, id, path string, total int32, forceOCR bool) error {
 	s.meta[id] = models.DocumentStatus{Status: "uploaded", PagesTotal: total}
 	s.pending = models.Event{ID: id, Path: path, Total: total, Kind: models.DocumentUploaded}
 	return nil
@@ -91,11 +91,11 @@ func TestLifecycle(t *testing.T) {
 		},
 	}
 	req := []byte("%PDF-local fixture")
-	id, err := service.UploadDocument(ctx, req)
+	id, err := service.UploadDocument(ctx, req, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := service.UploadDocument(ctx, req)
+	again, err := service.UploadDocument(ctx, req, false)
 	if err != nil || again != id || files.saves != 1 {
 		t.Fatal(again, files.saves, err)
 	}
@@ -134,7 +134,7 @@ func TestRejectAndRetry(t *testing.T) {
 	bus := &sink{err: errors.New("offline")}
 	store := &testStore{pending: models.Event{ID: "stored"}}
 	service := &Documents{Store: store, Bus: bus, Files: &testFiles{err: models.ErrInvalidPDF}}
-	if _, err := service.UploadDocument(ctx, []byte("%PDF-bad")); !errors.Is(err, models.ErrInvalidPDF) {
+	if _, err := service.UploadDocument(ctx, []byte("%PDF-bad"), false); !errors.Is(err, models.ErrInvalidPDF) {
 		t.Fatal(err)
 	}
 	if err := service.Dispatch(ctx); err == nil || store.sent {

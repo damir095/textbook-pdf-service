@@ -68,6 +68,9 @@ func Run(parent context.Context, role string) error {
 			})
 		})
 	} else {
+		if _, err = db.ExecContext(ctx, "ALTER TABLE documents ADD COLUMN IF NOT EXISTS force_ocr boolean NOT NULL DEFAULT false"); err != nil {
+			return fmt.Errorf("migrate document OCR mode: %w", err)
+		}
 		directory := config.Value("PDF_DIR", "/files")
 		if err = os.MkdirAll(directory, 0755); err != nil {
 			return err

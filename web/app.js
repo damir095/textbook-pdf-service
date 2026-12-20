@@ -4,6 +4,36 @@ let session = 0;
 let version = 0;
 let pdfUrl = "";
 let timer;
+function showTab(result) {
+  byId("viewer").hidden = !result;
+  byId("upload-panel").hidden = result;
+  byId("upload-tab").setAttribute("aria-pressed", String(!result));
+  byId("result-tab").setAttribute("aria-pressed", String(result));
+}
+byId("upload-tab").onclick = () => showTab(false);
+byId("result-tab").onclick = () => showTab(true);
+
+async function exportText(base, total, active) {
+  const chunks = [];
+  for (let first = 1; first <= total; first += 8) {
+    const last = Math.min(first + 7, total);
+    const {pages} = await request(base + "/text?first=" + first + "&last=" + last);
+    if (active !== session) return false;
+    if (!Array.isArray(pages) || pages.length !== last - first + 1 ||
+        pages.some((page, i) => !page.cleaned || page.number !== first + i)) {
+      throw Error("Не удалось получить очищенный текст всех страниц.");
+    }
+    for (const page of pages) chunks.push(page.cleanText || "");
+  }
+  const blob = new Blob([chunks.join("\n\n\f\n\n")], {type:"text/plain;charset=utf-8"});
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = "textbook-" + base.split("/").pop().slice(0, 12) + ".txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
 async function request(path, options) {
   const response = await fetch(path, options);
   const data = await response.json();
@@ -48,7 +78,44 @@ async function openBook(id, localFile) {
   number.max = meta.pagesTotal;
   number.value = 1;
   byId("counter").textContent = "из "+meta.pagesTotal;
-  byId("viewer").hidden = false;
+  byId("result-tab").disabled = false;
+  showTab(true);
+  let page = null;
+  let cleanView = true;
+  let ready = false;
+  let exporting = false;
+  const download = byId("export");
+  download.disabled = true;
+  byId("export-status").textContent = "";
+  function render() {
+    byId("raw").setAttribute("aria-pressed", String(!cleanView));
+    byId("clean").setAttribute("aria-pressed", String(cleanView));
+    byId("heading").textContent = cleanView ? "Текст после очистки" : "Текст до очистки";
+    byId("source").textContent = page && page.source === "layer" ? "Источник: текстовый слой"
+      : page && page.source === "ocr" ? "Источник: OCR" : "";
+    const text = page && (cleanView ? (page.cleaned ? page.cleanText || "" : null) : page.rawText || "");
+    byId("text").textContent = !page ? "Текст страницы пока не получен."
+      : text === null ? "Очистка ещё не завершена." : joinWrappedLines(text) || "Текст не найден.";
+    download.disabled = !ready || exporting;
+  }
+  byId("raw").onclick = () => { cleanView = false; render(); };
+  byId("clean").onclick = () => { cleanView = true; render(); };
+  download.onclick = async () => {
+    if (!ready || exporting) return;
+    exporting = true;
+    byId("export-status").textContent = "Собираем страницы…";
+    render();
+    try {
+      if (await exportText(base, Number(meta.pagesTotal), active)) {
+        byId("export-status").textContent = "Файл подготовлен.";
+      }
+    } catch (error) {
+      if (active === session) byId("export-status").textContent = error.message;
+    } finally {
+      if (active === session) { exporting = false; render(); }
+    }
+  };
+  render();
   function showPdf(){byId("pdf").src = pdfUrl+"#page="+number.value}
   async function refresh(){
     clearTimeout(timer);
@@ -59,9 +126,9 @@ async function openBook(id, localFile) {
       const [state,result] = await Promise.all([request(base+"/status"),request(base+"/text?first="+n+"&last="+n)]);
       if(active!==session || current!==version) return;
       byId("status").textContent = (states[state.status] || state.status)+" · "+(state.pagesReady || 0)+" из "+state.pagesTotal+(state.error?" · "+state.error:"");
-      const page = (result.pages || [])[0];
-      byId("heading").textContent = page ? (page.cleaned?"Очищенный текст":"Распознанный текст") : "Текст страницы";
-      byId("text").textContent = page ? joinWrappedLines((page.cleaned?page.cleanText:page.rawText) || "") : "Страница ещё обрабатывается.";
+      page = (result.pages || [])[0] || null;
+      ready = state.status === "done";
+      render();
       more = state.status!=="failed" && !(state.status==="done" && page && page.cleaned);
     } catch(error) {
       if(active===session && current===version) byId("status").textContent = error.message;
@@ -69,7 +136,7 @@ async function openBook(id, localFile) {
       if(active===session && current===version && more) timer=setTimeout(refresh,2000);
     }
   }
-  number.onchange=()=>{number.value=Math.max(1,Math.min(Number(number.max),Math.trunc(Number(number.value)||1)));showPdf();refresh()};
+  number.onchange=()=>{number.value=Math.max(1,Math.min(Number(number.max),Math.trunc(Number(number.value)||1)));page=null;render();showPdf();refresh()};
   showPdf();await refresh();
 }
 byId("upload").onsubmit=async event=>{
@@ -80,9 +147,8 @@ byId("upload").onsubmit=async event=>{
   button.disabled=true;
   try {
     byId("status").textContent="Загружаем PDF…";
-    const {id}=await request("/api/documents",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pdf:await asData(file)})});
+    const {id}=await request("/api/documents",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pdf:await asData(file),forceOcr:byId("force-ocr").value==="ocr"})});
     history.replaceState(null,"","#"+id);await openBook(id,file);
   } catch(error){byId("status").textContent=error.message} finally{button.disabled=false}
 };
 if(/^#[0-9a-f]{64}$/.test(location.hash))openBook(location.hash.slice(1)).catch(error=>{byId("status").textContent=error.message});
-
