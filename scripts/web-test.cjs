@@ -31,6 +31,7 @@ test("PDF result compares both versions and exports all pages in order", async (
     },
     fetch: async route => ({
       ok: true,
+      blob: async () => new Blob(["%PDF-1.7"], {type: "application/pdf"}),
       json: async () => {
         const match = route.match(/text\?first=(\d+)&last=(\d+)/);
         return match ? {pages: pages.slice(Number(match[1]) - 1, Number(match[2]))}
@@ -55,6 +56,10 @@ test("PDF result compares both versions and exports all pages in order", async (
   await el("export").onclick();
   assert.equal(download, "textbook-id.txt");
   assert.equal(await blob.text(), pages.map(p => p.cleanText).join("\n\n\f\n\n"));
+  assert.equal(el("export-pdf").disabled, false);
+  await el("export-pdf").onclick();
+  assert.equal(download, "textbook-id-searchable.pdf");
+  assert.equal(blob.type, "application/pdf");
   el("upload-tab").onclick();
   assert.equal(el("viewer").hidden, true);
 });

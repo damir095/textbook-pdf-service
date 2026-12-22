@@ -125,6 +125,7 @@ func Run(parent context.Context, role string) error {
 			return err
 		}
 		router.Handle("/swagger/", httputil.NewSingleHostReverseProxy(swagger))
+		router.Handle("GET /api/documents/{id}/searchable", transport.SearchablePDF(s, directory, config.Value("PDF_EXPORT_SCRIPT", "/app/searchable_pdf.py")))
 		router.Handle("/api/", http.MaxBytesHandler(gateway, 46<<20))
 		router.Handle("/", http.FileServer(http.Dir(config.Value("WEB_DIR", "web"))))
 		server := &http.Server{Addr: config.Value("HTTP_LISTEN", ":8080"), Handler: router, ReadHeaderTimeout: 5 * time.Second}

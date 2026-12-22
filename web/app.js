@@ -48,6 +48,9 @@ function asData(file) {
     reader.readAsDataURL(file);
   });
 }
+
+
+
 function joinWrappedLines(pageText) {
   const lines = pageText.split(/\r?\n/);
   const out = [];
@@ -79,13 +82,15 @@ async function openBook(id, localFile) {
   number.value = 1;
   byId("counter").textContent = "из "+meta.pagesTotal;
   byId("result-tab").disabled = false;
-  showTab(true);
+  showTab(true); 
   let page = null;
   let cleanView = true;
   let ready = false;
   let exporting = false;
   const download = byId("export");
+  const downloadPDF = byId("export-pdf");
   download.disabled = true;
+  downloadPDF.disabled = true;
   byId("export-status").textContent = "";
   function render() {
     byId("raw").setAttribute("aria-pressed", String(!cleanView));
@@ -97,6 +102,8 @@ async function openBook(id, localFile) {
     byId("text").textContent = !page ? "Текст страницы пока не получен."
       : text === null ? "Очистка ещё не завершена." : joinWrappedLines(text) || "Текст не найден.";
     download.disabled = !ready || exporting;
+    downloadPDF.disabled = !ready || exporting || Number(meta.pagesTotal) > 20;
+    downloadPDF.title = Number(meta.pagesTotal) > 20 ? "До 20 страниц" : "";
   }
   byId("raw").onclick = () => { cleanView = false; render(); };
   byId("clean").onclick = () => { cleanView = true; render(); };
@@ -109,6 +116,32 @@ async function openBook(id, localFile) {
       if (await exportText(base, Number(meta.pagesTotal), active)) {
         byId("export-status").textContent = "Файл подготовлен.";
       }
+    } catch (error) {
+      if (active === session) byId("export-status").textContent = error.message;
+    } finally {
+      if (active === session) { exporting = false; render(); }
+    }
+  };
+  downloadPDF.onclick = async () => {
+    if (!ready || exporting || Number(meta.pagesTotal) > 20) return;
+    exporting = true;
+    byId("export-status").textContent = "Готовим PDF…";
+    render();
+    try {
+      const response = await fetch(base + "/searchable");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw Error(data.message || response.statusText);
+      }
+      const blob = await response.blob();
+      if (active !== session) return;
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = "textbook-" + id.slice(0, 12) + "-searchable.pdf";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      byId("export-status").textContent = "PDF подготовлен.";
     } catch (error) {
       if (active === session) byId("export-status").textContent = error.message;
     } finally {
